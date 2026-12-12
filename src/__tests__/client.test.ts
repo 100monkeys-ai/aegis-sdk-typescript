@@ -1445,15 +1445,27 @@ describe("AegisClient", () => {
       expect(result.source).toBe("webhook");
     });
 
-    it("sendWebhook — POST /v1/webhooks/{source}", async () => {
-      mockAxiosInstance.post.mockResolvedValue({ data: { ok: true } });
+    it("sendWebhook — signs the exact body it sends with the source's secret", async () => {
+      const { createHmac } = await import("node:crypto");
+      mockAxiosInstance.post.mockResolvedValue({ data: { workflow: "deploy" } });
 
-      const result = await client.sendWebhook("github", { action: "push" });
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
-        "/v1/webhooks/github",
-        { action: "push" },
-      );
-      expect(result.ok).toBe(true);
+      const result = await client.sendWebhook("my-ci", { action: "push" }, "s3cret");
+      expect(result.workflow).toBe("deploy");
+
+      const [url, body, config] = mockAxiosInstance.post.mock.calls.at(-1);
+      expect(url).toBe("/v1/webhooks/my-ci");
+      expect(typeof body).toBe("string");
+      const expected = "sha256=" + createHmac("sha256", "s3cret").update(body).digest("hex");
+      expect(config.headers["X-Aegis-Signature"]).toBe(expected);
+      expect(config.headers["Content-Type"]).toBe("application/json");
+      // The signed bytes are sent unchanged.
+      expect(config.transformRequest[0](body)).toBe(body);
+    });
+
+    it("sendWebhook — refuses to send without the source's secret", async () => {
+      mockAxiosInstance.post.mockClear();
+      await expect(client.sendWebhook("my-ci", { action: "push" }, "")).rejects.toThrow("secret");
+      expect(mockAxiosInstance.post).not.toHaveBeenCalled();
     });
   });
 
