@@ -2,7 +2,11 @@
 // Copyright 2026 100monkeys.ai
 import { readFileSync } from "fs";
 import { join } from "path";
-import { canonicalize, createCanonicalMessage, McpPayload } from "../seal/envelope";
+import {
+  canonicalize,
+  createCanonicalMessage,
+  McpPayload,
+} from "../seal/envelope";
 import { verifySealEnvelope } from "../seal/server";
 
 // seal-protocol test-vectors/canonical-json.json: the vectors every SEAL
@@ -29,7 +33,11 @@ describe("the canonical message of an envelope", () => {
   for (const c of vectors.envelopes.cases) {
     it(`is the vector's bytes, and its signature verifies: ${c.name}`, () => {
       const payload = JSON.parse(c.payload) as McpPayload;
-      const bytes = createCanonicalMessage(c.security_token, payload, c.timestamp_unix);
+      const bytes = createCanonicalMessage(
+        c.security_token,
+        payload,
+        c.timestamp_unix,
+      );
       expect(new TextDecoder().decode(bytes)).toBe(c.canonical);
       const envelope = {
         protocol: "seal/v1",
