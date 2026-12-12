@@ -7,6 +7,7 @@ export {
   SealEnvelope,
   createCanonicalMessage,
   createSealEnvelope,
-  stableStringify,
+  assertIJson,
+  canonicalize,
 } from "./envelope";
 export { verifySealEnvelope } from "./server";
