@@ -1419,16 +1419,8 @@ describe("AegisClient", () => {
   // ---------------------------------------------------------------------------
 
   describe("Stimuli", () => {
-    it("ingestStimulus — POST /v1/stimuli", async () => {
-      mockAxiosInstance.post.mockResolvedValue({
-        data: { accepted: true },
-      });
-
-      const result = await client.ingestStimulus({ event: "test" });
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith("/v1/stimuli", {
-        event: "test",
-      });
-      expect(result.accepted).toBe(true);
+    it("does not post stimuli (POST /v1/stimuli is not served)", () => {
+      expect("ingestStimulus" in client).toBe(false);
     });
 
     it("listStimuli — GET /v1/stimuli with limit", async () => {

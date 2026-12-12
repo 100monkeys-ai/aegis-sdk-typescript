@@ -1171,14 +1171,6 @@ export class AegisClient {
   // ---------------------------------------------------------------------------
 
   /**
-   * Ingest an external stimulus. POST /v1/stimuli
-   */
-  async ingestStimulus(payload: any): Promise<any> {
-    const response = await this.client.post("/v1/stimuli", payload);
-    return response.data;
-  }
-
-  /**
    * List stimuli. GET /v1/stimuli
    */
   async listStimuli(limit?: number): Promise<StimulusListResponse> {
