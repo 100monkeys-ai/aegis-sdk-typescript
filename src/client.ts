@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import axios, { AxiosInstance } from "axios";
 import {
   AddGrantRequest,
@@ -1189,10 +1190,26 @@ export class AegisClient {
   }
 
   /**
-   * Send a webhook event. POST /v1/webhooks/{source}
+   * Deliver a webhook to a registered source. POST /v1/webhooks/{source}
+   *
+   * The delivery is signed the way the orchestrator verifies it:
+   * `X-Aegis-Signature: sha256=<hex HMAC-SHA256 of the raw body>`, keyed with
+   * the source's secret (shown once when the source is registered). The body
+   * is serialized once and those exact bytes are signed and sent.
    */
-  async sendWebhook(source: string, payload: any): Promise<any> {
-    const response = await this.client.post(`/v1/webhooks/${source}`, payload);
+  async sendWebhook(source: string, payload: any, secret: string): Promise<any> {
+    if (!secret) {
+      throw new Error("sendWebhook needs the source's secret to sign the delivery");
+    }
+    const body = JSON.stringify(payload);
+    const signature = createHmac("sha256", secret).update(body).digest("hex");
+    const response = await this.client.post(`/v1/webhooks/${source}`, body, {
+      headers: {
+        "Content-Type": "application/json",
+        "X-Aegis-Signature": `sha256=${signature}`,
+      },
+      transformRequest: [(data: string) => data],
+    });
     return response.data;
   }
 
