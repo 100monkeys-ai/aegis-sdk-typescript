@@ -1681,15 +1681,40 @@ describe("AegisClient", () => {
   // ---------------------------------------------------------------------------
 
   describe("Dispatch Gateway", () => {
-    it("dispatchGateway — POST /v1/dispatch-gateway", async () => {
+    afterEach(() => {
+      delete process.env.AEGIS_DISPATCH_TOKEN;
+    });
+
+    it("dispatchGateway — POST /v1/dispatch-gateway with the dispatch token", async () => {
       mockAxiosInstance.post.mockResolvedValue({ data: { result: "ok" } });
 
-      const result = await client.dispatchGateway({ type: "generate" });
+      const result = await client.dispatchGateway({ type: "generate" }, "dt-1");
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         "/v1/dispatch-gateway",
         { type: "generate" },
+        { headers: { "X-Aegis-Dispatch-Token": "dt-1" } },
       );
       expect(result.result).toBe("ok");
+    });
+
+    it("dispatchGateway — takes the token from the container's AEGIS_DISPATCH_TOKEN", async () => {
+      process.env.AEGIS_DISPATCH_TOKEN = "dt-env";
+      mockAxiosInstance.post.mockResolvedValue({ data: {} });
+
+      await client.dispatchGateway({ type: "generate" });
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+        "/v1/dispatch-gateway",
+        { type: "generate" },
+        { headers: { "X-Aegis-Dispatch-Token": "dt-env" } },
+      );
+    });
+
+    it("dispatchGateway — without a token sends nothing and says why", async () => {
+      mockAxiosInstance.post.mockClear();
+      await expect(client.dispatchGateway({ type: "generate" })).rejects.toThrow(
+        "AEGIS_DISPATCH_TOKEN",
+      );
+      expect(mockAxiosInstance.post).not.toHaveBeenCalled();
     });
   });
 

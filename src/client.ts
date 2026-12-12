@@ -1332,9 +1332,23 @@ export class AegisClient {
 
   /**
    * Dispatch a message to the inner loop gateway. POST /v1/dispatch-gateway
+   *
+   * The gateway is an agent container's channel to the orchestrator that
+   * launched it, and serves only calls carrying the execution's dispatch
+   * token: `dispatchToken`, or the `AEGIS_DISPATCH_TOKEN` the orchestrator
+   * injects into the container. Without one, nothing is sent.
    */
-  async dispatchGateway(payload: any): Promise<any> {
-    const response = await this.client.post("/v1/dispatch-gateway", payload);
+  async dispatchGateway(payload: any, dispatchToken?: string): Promise<any> {
+    const token = dispatchToken || process.env.AEGIS_DISPATCH_TOKEN;
+    if (!token) {
+      throw new Error(
+        "the dispatch gateway needs the execution's dispatch token: pass dispatchToken, " +
+          "or run inside an agent container, where AEGIS_DISPATCH_TOKEN is set",
+      );
+    }
+    const response = await this.client.post("/v1/dispatch-gateway", payload, {
+      headers: { "X-Aegis-Dispatch-Token": token },
+    });
     return response.data;
   }
 
