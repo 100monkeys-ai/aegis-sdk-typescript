@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import axios, { AxiosInstance } from "axios";
 import {
   AddGrantRequest,
@@ -1171,14 +1172,6 @@ export class AegisClient {
   // ---------------------------------------------------------------------------
 
   /**
-   * Ingest an external stimulus. POST /v1/stimuli
-   */
-  async ingestStimulus(payload: any): Promise<any> {
-    const response = await this.client.post("/v1/stimuli", payload);
-    return response.data;
-  }
-
-  /**
    * List stimuli. GET /v1/stimuli
    */
   async listStimuli(limit?: number): Promise<StimulusListResponse> {
@@ -1197,10 +1190,26 @@ export class AegisClient {
   }
 
   /**
-   * Send a webhook event. POST /v1/webhooks/{source}
+   * Deliver a webhook to a registered source. POST /v1/webhooks/{source}
+   *
+   * The delivery is signed the way the orchestrator verifies it:
+   * `X-Aegis-Signature: sha256=<hex HMAC-SHA256 of the raw body>`, keyed with
+   * the source's secret (shown once when the source is registered). The body
+   * is serialized once and those exact bytes are signed and sent.
    */
-  async sendWebhook(source: string, payload: any): Promise<any> {
-    const response = await this.client.post(`/v1/webhooks/${source}`, payload);
+  async sendWebhook(source: string, payload: any, secret: string): Promise<any> {
+    if (!secret) {
+      throw new Error("sendWebhook needs the source's secret to sign the delivery");
+    }
+    const body = JSON.stringify(payload);
+    const signature = createHmac("sha256", secret).update(body).digest("hex");
+    const response = await this.client.post(`/v1/webhooks/${source}`, body, {
+      headers: {
+        "Content-Type": "application/json",
+        "X-Aegis-Signature": `sha256=${signature}`,
+      },
+      transformRequest: [(data: string) => data],
+    });
     return response.data;
   }
 
@@ -1332,9 +1341,23 @@ export class AegisClient {
 
   /**
    * Dispatch a message to the inner loop gateway. POST /v1/dispatch-gateway
+   *
+   * The gateway is an agent container's channel to the orchestrator that
+   * launched it, and serves only calls carrying the execution's dispatch
+   * token: `dispatchToken`, or the `AEGIS_DISPATCH_TOKEN` the orchestrator
+   * injects into the container. Without one, nothing is sent.
    */
-  async dispatchGateway(payload: any): Promise<any> {
-    const response = await this.client.post("/v1/dispatch-gateway", payload);
+  async dispatchGateway(payload: any, dispatchToken?: string): Promise<any> {
+    const token = dispatchToken || process.env.AEGIS_DISPATCH_TOKEN;
+    if (!token) {
+      throw new Error(
+        "the dispatch gateway needs the execution's dispatch token: pass dispatchToken, " +
+          "or run inside an agent container, where AEGIS_DISPATCH_TOKEN is set",
+      );
+    }
+    const response = await this.client.post("/v1/dispatch-gateway", payload, {
+      headers: { "X-Aegis-Dispatch-Token": token },
+    });
     return response.data;
   }
 
