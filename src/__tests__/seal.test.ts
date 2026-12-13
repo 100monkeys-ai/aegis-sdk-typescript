@@ -5,7 +5,7 @@ import {
   createCanonicalMessage,
   createSealEnvelope,
   McpPayload,
-  stableStringify,
+  canonicalize,
 } from "../seal/envelope";
 import { verifySealEnvelope } from "../seal/server";
 import { SEALClient, SEALError, AttestationResult } from "../seal/client";
@@ -55,32 +55,32 @@ describe("Ed25519Key", () => {
 });
 
 // ---------------------------------------------------------------------------
-// stableStringify
+// canonicalize
 // ---------------------------------------------------------------------------
 
-describe("stableStringify", () => {
+describe("canonicalize", () => {
   test("sorts object keys", () => {
-    const result = stableStringify({ z: 1, a: 2 });
+    const result = canonicalize({ z: 1, a: 2 });
     expect(result.indexOf('"a"')).toBeLessThan(result.indexOf('"z"'));
   });
 
   test("handles null", () => {
-    expect(stableStringify(null)).toBe("null");
+    expect(canonicalize(null)).toBe("null");
   });
 
   test("handles arrays", () => {
-    expect(stableStringify([1, 2, 3])).toBe("[1,2,3]");
+    expect(canonicalize([1, 2, 3])).toBe("[1,2,3]");
   });
 
   test("handles nested objects", () => {
-    const result = stableStringify({ b: { d: 4, c: 3 }, a: 1 });
+    const result = canonicalize({ b: { d: 4, c: 3 }, a: 1 });
     expect(result).toBe('{"a":1,"b":{"c":3,"d":4}}');
   });
 
   test("handles primitives", () => {
-    expect(stableStringify(42)).toBe("42");
-    expect(stableStringify("hello")).toBe('"hello"');
-    expect(stableStringify(true)).toBe("true");
+    expect(canonicalize(42)).toBe("42");
+    expect(canonicalize("hello")).toBe('"hello"');
+    expect(canonicalize(true)).toBe("true");
   });
 });
 

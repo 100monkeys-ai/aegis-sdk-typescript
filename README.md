@@ -204,10 +204,9 @@ client.getSwarm(swarmId)
 ### Stimuli
 
 ```typescript
-client.ingestStimulus(payload)
 client.listStimuli(limit?)
 client.getStimulus(stimulusId)
-client.sendWebhook(source, payload)
+client.sendWebhook(source, payload, secret) // signs with the source's secret
 ```
 
 ### Observability
