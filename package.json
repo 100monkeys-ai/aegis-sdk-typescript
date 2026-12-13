@@ -28,10 +28,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@swc/core": "^1.16.20",
+    "@swc/core": "^1.16.30",
     "@swc/jest": "^0.2.39",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "eslint": "^10.17.0",
     "jest": "^30.5.2",
     "typescript": "^6.0.3",
