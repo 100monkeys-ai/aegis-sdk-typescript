@@ -24,6 +24,20 @@ export class Ed25519Key {
   }
 
   /**
+   * The key of a 32-byte Ed25519 seed, such as the base64
+   * `AEGIS_SEAL_PRIVATE_KEY` a run's container is issued.
+   */
+  public static fromSeed(seed: Uint8Array): Ed25519Key {
+    if (seed.length !== 32) {
+      throw new Error(`An Ed25519 seed is 32 bytes, not ${seed.length}.`);
+    }
+    const key = new Ed25519Key();
+    key.privateKey = Uint8Array.from(seed);
+    key.publicKey = ed25519.getPublicKey(key.privateKey);
+    return key;
+  }
+
+  /**
    * Produce an Ed25519 signature of the given canonical message bytes.
    */
   public sign(message: Uint8Array): Uint8Array {

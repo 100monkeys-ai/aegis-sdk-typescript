@@ -26,11 +26,19 @@ type InvokeResponse = {
 };
 
 export class SEALError extends Error {
-  constructor(message: string) {
+  /** The HTTP status of a refused call, when there is one. */
+  public readonly statusCode?: number;
+
+  constructor(message: string, statusCode?: number) {
     super(message);
     this.name = "SEALError";
+    this.statusCode = statusCode;
   }
 }
+
+type OrchestratorRefusal = {
+  error?: { code?: string; message?: string };
+};
 
 /**
  * TypeScript client for the SEAL protocol.
@@ -46,6 +54,48 @@ export class SEALClient {
   private securityToken: string | null = null;
   private expiresAt: string | null = null;
   private sessionId: string | null = null;
+  // Set by fromEnv: calls go to the orchestrator's /v1/seal/invoke, which
+  // answers the tool's result as the body, or a refusal.
+  private issued = false;
+
+  /**
+   * A client for the SEAL session a run's container is issued at start.
+   *
+   * The orchestrator starts every agent container with its session:
+   * `AEGIS_SEAL_TOKEN` (the security token), `AEGIS_SEAL_PRIVATE_KEY` (the
+   * session's Ed25519 private key, base64) and `AEGIS_ORCHESTRATOR_URL`. The
+   * client signs each call with that key and sends it to the orchestrator's
+   * `/v1/seal/invoke`; it does not attest. `env` defaults to `process.env`.
+   */
+  public static fromEnv(
+    env: Record<string, string | undefined> = process.env,
+  ): SEALClient {
+    const required = (name: string): string => {
+      const value = env[name];
+      if (!value) {
+        throw new SEALError(
+          `${name} is not set: this process was not issued a SEAL session`,
+        );
+      }
+      return value;
+    };
+    const url = required("AEGIS_ORCHESTRATOR_URL");
+    const token = required("AEGIS_SEAL_TOKEN");
+    const encodedKey = required("AEGIS_SEAL_PRIVATE_KEY");
+    let key: Ed25519Key;
+    try {
+      key = Ed25519Key.fromSeed(Buffer.from(encodedKey, "base64"));
+    } catch {
+      throw new SEALError(
+        "AEGIS_SEAL_PRIVATE_KEY is not a base64 Ed25519 private key",
+      );
+    }
+    const client = new SEALClient(url, "", "");
+    client.key = key;
+    client.securityToken = token;
+    client.issued = true;
+    return client;
+  }
 
   constructor(gatewayUrl: string, workloadId: string, securityScope: string) {
     this.gatewayUrl = gatewayUrl.replace(/\/$/, "");
@@ -132,6 +182,10 @@ export class SEALClient {
       body: JSON.stringify(envelope),
     });
 
+    if (this.issued) {
+      return SEALClient.orchestratorAnswer(response);
+    }
+
     const responseData = (await response
       .json()
       .catch(() => null)) as InvokeResponse | null;
@@ -158,6 +212,30 @@ export class SEALClient {
     }
 
     return responseData?.payload?.result ?? {};
+  }
+
+  /**
+   * The orchestrator's answer: the tool's result, or its refusal
+   * `{status, error: {code, message}}` thrown as a SEALError.
+   */
+  private static async orchestratorAnswer(
+    response: Response,
+  ): Promise<unknown> {
+    const body = (await response.json().catch(() => null)) as unknown;
+    if (!response.ok) {
+      const refusal = body as OrchestratorRefusal | null;
+      if (refusal?.error?.code && refusal.error.message) {
+        throw new SEALError(
+          `${refusal.error.code}: ${refusal.error.message}`,
+          response.status,
+        );
+      }
+      throw new SEALError(
+        `SEAL call failed with HTTP ${response.status}`,
+        response.status,
+      );
+    }
+    return body;
   }
 
   /**
