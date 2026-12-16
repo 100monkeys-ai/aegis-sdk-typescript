@@ -239,6 +239,17 @@ client.invokeSeal(payload)
 client.listSealTools(securityContext?)
 ```
 
+Inside an agent container, the run's own SEAL session is in its environment (`AEGIS_SEAL_TOKEN`, `AEGIS_SEAL_PRIVATE_KEY`, `AEGIS_ORCHESTRATOR_URL`). `SEALClient.fromEnv()` signs each call with it and sends it to the orchestrator's `/v1/seal/invoke`, with no attestation:
+
+```typescript
+import { SEALClient } from "@100monkeys-ai/aegis-sdk";
+
+const seal = SEALClient.fromEnv();
+const result = await seal.callTool("fs.read", { path: "/workspace/notes.md" });
+```
+
+A refusal throws `SEALError` with the orchestrator's code and message, and its HTTP status as `statusCode`.
+
 ### Dispatch Gateway
 
 ```typescript
