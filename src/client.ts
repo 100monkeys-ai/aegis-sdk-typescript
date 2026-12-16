@@ -82,11 +82,15 @@ export class AegisClient {
   private readonly clientId: string;
   private readonly clientSecret: string;
   private readonly refreshBufferMs: number;
+  private readonly webhookClient: AxiosInstance;
   private accessToken: string | null = null;
   private tokenExpiresAt: number = 0; // ms epoch
 
   constructor(options: AegisClientOptions) {
     this.client = axios.create({ baseURL: options.baseUrl });
+    // Webhook deliveries are authenticated by their signature alone, so
+    // they go through a client that carries no bearer token.
+    this.webhookClient = axios.create({ baseURL: options.baseUrl });
 
     if (options.bearerToken) {
       this.tokenUrl = null;
@@ -1195,7 +1199,8 @@ export class AegisClient {
    * The delivery is signed the way the orchestrator verifies it:
    * `X-Aegis-Signature: sha256=<hex HMAC-SHA256 of the raw body>`, keyed with
    * the source's secret (shown once when the source is registered). The body
-   * is serialized once and those exact bytes are signed and sent.
+   * is serialized once and those exact bytes are signed and sent. A delivery
+   * is authenticated by its signature alone, so it carries no bearer token.
    */
   async sendWebhook(source: string, payload: any, secret: string): Promise<any> {
     if (!secret) {
@@ -1203,7 +1208,7 @@ export class AegisClient {
     }
     const body = JSON.stringify(payload);
     const signature = createHmac("sha256", secret).update(body).digest("hex");
-    const response = await this.client.post(`/v1/webhooks/${source}`, body, {
+    const response = await this.webhookClient.post(`/v1/webhooks/${source}`, body, {
       headers: {
         "Content-Type": "application/json",
         "X-Aegis-Signature": `sha256=${signature}`,
