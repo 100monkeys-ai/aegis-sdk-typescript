@@ -63,6 +63,31 @@ import {
   attachToVolume as attachToVolumeImpl,
 } from "./uploads";
 
+/**
+ * One path segment of a REST route, percent-encoded, so a name or id
+ * cannot add segments, a query or a fragment to the route it is put in
+ * (aegis-architecture ITEM-313).
+ */
+function seg(value: string | number): string {
+  return encodeURIComponent(String(value));
+}
+
+/**
+ * A relative `/`-separated path (a secret's, or an execution file's), each
+ * segment percent-encoded. Empty, `.` and `..` segments are refused, so the
+ * path cannot climb out of the route it is put in (aegis-architecture
+ * ITEM-313).
+ */
+function segments(path: string): string {
+  const parts = path.split("/");
+  if (parts.some((p) => p === "" || p === "." || p === "..")) {
+    throw new Error(
+      `Invalid path ${JSON.stringify(path)}: empty, '.' and '..' segments are not allowed.`,
+    );
+  }
+  return parts.map((p) => encodeURIComponent(p)).join("/");
+}
+
 export interface AegisClientOptions {
   baseUrl: string;
   bearerToken?: string;
@@ -157,7 +182,7 @@ export class AegisClient {
    * Get agent details. GET /v1/agents/{id}
    */
   async getAgent(id: string): Promise<AgentDetail> {
-    const response = await this.client.get(`/v1/agents/${id}`);
+    const response = await this.client.get(`/v1/agents/${seg(id)}`);
     return response.data;
   }
 
@@ -187,7 +212,7 @@ export class AegisClient {
     id: string,
     update: Record<string, unknown>,
   ): Promise<AgentDetail> {
-    const response = await this.client.patch(`/v1/agents/${id}`, update);
+    const response = await this.client.patch(`/v1/agents/${seg(id)}`, update);
     return response.data;
   }
 
@@ -195,7 +220,7 @@ export class AegisClient {
    * Delete an agent. DELETE /v1/agents/{id}
    */
   async deleteAgent(id: string): Promise<{ status: string }> {
-    const response = await this.client.delete(`/v1/agents/${id}`);
+    const response = await this.client.delete(`/v1/agents/${seg(id)}`);
     return response.data;
   }
 
@@ -203,7 +228,7 @@ export class AegisClient {
    * Look up an agent by name. GET /v1/agents/lookup/{name}
    */
   async lookupAgent(name: string): Promise<AgentDetail> {
-    const response = await this.client.get(`/v1/agents/lookup/${name}`);
+    const response = await this.client.get(`/v1/agents/lookup/${seg(name)}`);
     return response.data;
   }
 
@@ -228,7 +253,7 @@ export class AegisClient {
     if (attachments && attachments.length > 0)
       payload.attachments = attachments;
     const response = await this.client.post(
-      `/v1/agents/${agentId}/execute`,
+      `/v1/agents/${seg(agentId)}/execute`,
       payload,
     );
     return response.data;
@@ -241,7 +266,7 @@ export class AegisClient {
     id: string,
     limit?: number,
   ): Promise<AgentVersionListResponse> {
-    const response = await this.client.get(`/v1/agents/${id}/versions`, {
+    const response = await this.client.get(`/v1/agents/${seg(id)}/versions`, {
       params: { limit },
     });
     return response.data;
@@ -251,7 +276,7 @@ export class AegisClient {
    * Update agent scope. POST /v1/agents/{id}/scope
    */
   async updateAgentScope(id: string, scope: string): Promise<AgentDetail> {
-    const response = await this.client.post(`/v1/agents/${id}/scope`, {
+    const response = await this.client.post(`/v1/agents/${seg(id)}/scope`, {
       scope,
     });
     return response.data;
@@ -261,7 +286,7 @@ export class AegisClient {
    * Stream agent events via SSE. GET /v1/agents/{agentId}/events
    */
   async streamAgentEvents(agentId: string): Promise<any> {
-    const response = await this.client.get(`/v1/agents/${agentId}/events`, {
+    const response = await this.client.get(`/v1/agents/${seg(agentId)}/events`, {
       responseType: "stream",
     });
     return response.data;
@@ -300,7 +325,7 @@ export class AegisClient {
    */
   async streamExecution(executionId: string, token?: string): Promise<any> {
     const response = await this.client.get(
-      `/v1/executions/${executionId}/stream`,
+      `/v1/executions/${seg(executionId)}/stream`,
       {
         params: token ? { token } : {},
         responseType: "stream",
@@ -329,7 +354,7 @@ export class AegisClient {
    * Get execution details. GET /v1/executions/{executionId}
    */
   async getExecution(executionId: string): Promise<ExecutionDetail> {
-    const response = await this.client.get(`/v1/executions/${executionId}`);
+    const response = await this.client.get(`/v1/executions/${seg(executionId)}`);
     return response.data;
   }
 
@@ -341,7 +366,7 @@ export class AegisClient {
     reason?: string,
   ): Promise<{ status: string }> {
     const response = await this.client.post(
-      `/v1/executions/${executionId}/cancel`,
+      `/v1/executions/${seg(executionId)}/cancel`,
       { reason },
     );
     return response.data;
@@ -351,7 +376,7 @@ export class AegisClient {
    * Delete an execution. DELETE /v1/executions/{executionId}
    */
   async deleteExecution(executionId: string): Promise<{ status: string }> {
-    const response = await this.client.delete(`/v1/executions/${executionId}`);
+    const response = await this.client.delete(`/v1/executions/${seg(executionId)}`);
     return response.data;
   }
 
@@ -363,7 +388,7 @@ export class AegisClient {
     path: string,
   ): Promise<ArrayBuffer> {
     const response = await this.client.get(
-      `/v1/executions/${executionId}/files/${path}`,
+      `/v1/executions/${seg(executionId)}/files/${segments(path)}`,
       { responseType: "arraybuffer" },
     );
     return response.data;
@@ -391,7 +416,7 @@ export class AegisClient {
    * Get workflow details. GET /v1/workflows/{name}
    */
   async getWorkflow(name: string): Promise<WorkflowSummary> {
-    const response = await this.client.get(`/v1/workflows/${name}`);
+    const response = await this.client.get(`/v1/workflows/${seg(name)}`);
     return response.data;
   }
 
@@ -399,7 +424,7 @@ export class AegisClient {
    * Get workflow definition as YAML. GET /v1/workflows/{name} with Accept: text/plain
    */
   async getWorkflowYaml(name: string): Promise<string> {
-    const response = await this.client.get(`/v1/workflows/${name}`, {
+    const response = await this.client.get(`/v1/workflows/${seg(name)}`, {
       headers: { Accept: "text/plain" },
     });
     return response.data;
@@ -423,7 +448,7 @@ export class AegisClient {
    * Delete a workflow. DELETE /v1/workflows/{name}
    */
   async deleteWorkflow(name: string): Promise<{ status: string }> {
-    const response = await this.client.delete(`/v1/workflows/${name}`);
+    const response = await this.client.delete(`/v1/workflows/${seg(name)}`);
     return response.data;
   }
 
@@ -434,7 +459,7 @@ export class AegisClient {
     name: string,
     limit?: number,
   ): Promise<WorkflowVersionListResponse> {
-    const response = await this.client.get(`/v1/workflows/${name}/versions`, {
+    const response = await this.client.get(`/v1/workflows/${seg(name)}/versions`, {
       params: { limit },
     });
     return response.data;
@@ -447,7 +472,7 @@ export class AegisClient {
     name: string,
     scope: string,
   ): Promise<WorkflowSummary> {
-    const response = await this.client.post(`/v1/workflows/${name}/scope`, {
+    const response = await this.client.post(`/v1/workflows/${seg(name)}/scope`, {
       scope,
     });
     return response.data;
@@ -466,7 +491,7 @@ export class AegisClient {
     if (contextOverrides !== undefined)
       payload.context_overrides = contextOverrides;
     const response = await this.client.post(
-      `/v1/workflows/${name}/run`,
+      `/v1/workflows/${seg(name)}/run`,
       payload,
     );
     return response.data;
@@ -523,7 +548,7 @@ export class AegisClient {
     executionId: string,
   ): Promise<WorkflowExecutionSummary> {
     const response = await this.client.get(
-      `/v1/workflows/executions/${executionId}`,
+      `/v1/workflows/executions/${seg(executionId)}`,
     );
     return response.data;
   }
@@ -535,7 +560,7 @@ export class AegisClient {
     executionId: string,
   ): Promise<{ status: string }> {
     const response = await this.client.delete(
-      `/v1/workflows/executions/${executionId}`,
+      `/v1/workflows/executions/${seg(executionId)}`,
     );
     return response.data;
   }
@@ -549,7 +574,7 @@ export class AegisClient {
     payload?: unknown,
   ): Promise<{ status: string }> {
     const response = await this.client.post(
-      `/v1/workflows/executions/${executionId}/signal`,
+      `/v1/workflows/executions/${seg(executionId)}/signal`,
       { signal_name: signalName, payload },
     );
     return response.data;
@@ -563,7 +588,7 @@ export class AegisClient {
     reason?: string,
   ): Promise<{ status: string }> {
     const response = await this.client.post(
-      `/v1/workflows/executions/${executionId}/cancel`,
+      `/v1/workflows/executions/${seg(executionId)}/cancel`,
       { reason },
     );
     return response.data;
@@ -578,7 +603,7 @@ export class AegisClient {
     offset?: number,
   ): Promise<WorkflowExecutionLogs> {
     const response = await this.client.get(
-      `/v1/workflows/executions/${executionId}/logs`,
+      `/v1/workflows/executions/${seg(executionId)}/logs`,
       {
         params: { limit, offset },
       },
@@ -591,7 +616,7 @@ export class AegisClient {
    */
   async streamWorkflowExecutionLogs(executionId: string): Promise<any> {
     const response = await this.client.get(
-      `/v1/workflows/executions/${executionId}/logs/stream`,
+      `/v1/workflows/executions/${seg(executionId)}/logs/stream`,
       { responseType: "stream" },
     );
     return response.data;
@@ -626,7 +651,7 @@ export class AegisClient {
    * Get a volume. GET /v1/volumes/{id}
    */
   async getVolume(id: string): Promise<Volume> {
-    const response = await this.client.get(`/v1/volumes/${id}`);
+    const response = await this.client.get(`/v1/volumes/${seg(id)}`);
     return response.data;
   }
 
@@ -634,7 +659,7 @@ export class AegisClient {
    * Rename a volume. PATCH /v1/volumes/{id}
    */
   async renameVolume(id: string, label: string): Promise<Volume> {
-    const response = await this.client.patch(`/v1/volumes/${id}`, { label });
+    const response = await this.client.patch(`/v1/volumes/${seg(id)}`, { label });
     return response.data;
   }
 
@@ -642,7 +667,7 @@ export class AegisClient {
    * Delete a volume. DELETE /v1/volumes/{id}
    */
   async deleteVolume(id: string): Promise<{ status: string }> {
-    const response = await this.client.delete(`/v1/volumes/${id}`);
+    const response = await this.client.delete(`/v1/volumes/${seg(id)}`);
     return response.data;
   }
 
@@ -661,7 +686,7 @@ export class AegisClient {
     volumeId: string,
     path?: string,
   ): Promise<{ entries: VolumeFileEntry[] }> {
-    const response = await this.client.get(`/v1/volumes/${volumeId}/files`, {
+    const response = await this.client.get(`/v1/volumes/${seg(volumeId)}/files`, {
       params: { path },
     });
     return response.data;
@@ -672,7 +697,7 @@ export class AegisClient {
    */
   async downloadFile(volumeId: string, path: string): Promise<ArrayBuffer> {
     const response = await this.client.get(
-      `/v1/volumes/${volumeId}/files/download`,
+      `/v1/volumes/${seg(volumeId)}/files/download`,
       {
         params: { path },
         responseType: "arraybuffer",
@@ -715,7 +740,7 @@ export class AegisClient {
     const formData = new FormData();
     formData.append("file", file as any);
     const response = await this.client.post(
-      `/v1/volumes/${volumeId}/files/upload`,
+      `/v1/volumes/${seg(volumeId)}/files/upload`,
       formData,
       {
         params: { path },
@@ -733,7 +758,7 @@ export class AegisClient {
     path: string,
   ): Promise<{ path: string; created_at: string }> {
     const response = await this.client.post(
-      `/v1/volumes/${volumeId}/files/mkdir`,
+      `/v1/volumes/${seg(volumeId)}/files/mkdir`,
       { path },
     );
     return response.data;
@@ -748,7 +773,7 @@ export class AegisClient {
     to: string,
   ): Promise<{ from: string; to: string; moved_at: string }> {
     const response = await this.client.post(
-      `/v1/volumes/${volumeId}/files/move`,
+      `/v1/volumes/${seg(volumeId)}/files/move`,
       { from, to },
     );
     return response.data;
@@ -761,7 +786,7 @@ export class AegisClient {
     volumeId: string,
     path: string,
   ): Promise<{ status: string }> {
-    const response = await this.client.delete(`/v1/volumes/${volumeId}/files`, {
+    const response = await this.client.delete(`/v1/volumes/${seg(volumeId)}/files`, {
       params: { path },
     });
     return response.data;
@@ -848,7 +873,7 @@ export class AegisClient {
    * Get a credential. GET /v1/credentials/{id}
    */
   async getCredential(id: string): Promise<CredentialSummary> {
-    const response = await this.client.get(`/v1/credentials/${id}`);
+    const response = await this.client.get(`/v1/credentials/${seg(id)}`);
     return response.data;
   }
 
@@ -856,7 +881,7 @@ export class AegisClient {
    * Revoke a credential. DELETE /v1/credentials/{id}
    */
   async revokeCredential(id: string): Promise<{ status: string }> {
-    const response = await this.client.delete(`/v1/credentials/${id}`);
+    const response = await this.client.delete(`/v1/credentials/${seg(id)}`);
     return response.data;
   }
 
@@ -868,7 +893,7 @@ export class AegisClient {
     request?: RotateCredentialRequest,
   ): Promise<CredentialSummary> {
     const response = await this.client.post(
-      `/v1/credentials/${id}/rotate`,
+      `/v1/credentials/${seg(id)}/rotate`,
       request,
     );
     return response.data;
@@ -881,7 +906,7 @@ export class AegisClient {
     credentialId: string,
   ): Promise<{ grants: CredentialGrant[]; count: number }> {
     const response = await this.client.get(
-      `/v1/credentials/${credentialId}/grants`,
+      `/v1/credentials/${seg(credentialId)}/grants`,
     );
     return response.data;
   }
@@ -894,7 +919,7 @@ export class AegisClient {
     grant: AddGrantRequest,
   ): Promise<CredentialGrant> {
     const response = await this.client.post(
-      `/v1/credentials/${credentialId}/grants`,
+      `/v1/credentials/${seg(credentialId)}/grants`,
       grant,
     );
     return response.data;
@@ -908,7 +933,7 @@ export class AegisClient {
     grantId: string,
   ): Promise<{ status: string }> {
     const response = await this.client.delete(
-      `/v1/credentials/${credentialId}/grants/${grantId}`,
+      `/v1/credentials/${seg(credentialId)}/grants/${seg(grantId)}`,
     );
     return response.data;
   }
@@ -931,7 +956,7 @@ export class AegisClient {
    * Get a secret value. GET /v1/secrets/{path}
    */
   async getSecret(path: string): Promise<SecretValue> {
-    const response = await this.client.get(`/v1/secrets/${path}`);
+    const response = await this.client.get(`/v1/secrets/${segments(path)}`);
     return response.data;
   }
 
@@ -943,7 +968,7 @@ export class AegisClient {
     value: string,
     encoding?: "base64" | "plaintext",
   ): Promise<{ path: string; created_at?: string; updated_at?: string }> {
-    const response = await this.client.put(`/v1/secrets/${path}`, {
+    const response = await this.client.put(`/v1/secrets/${segments(path)}`, {
       value,
       encoding,
     });
@@ -954,7 +979,7 @@ export class AegisClient {
    * Delete a secret. DELETE /v1/secrets/{path}
    */
   async deleteSecret(path: string): Promise<{ status: string }> {
-    const response = await this.client.delete(`/v1/secrets/${path}`);
+    const response = await this.client.delete(`/v1/secrets/${segments(path)}`);
     return response.data;
   }
 
@@ -990,7 +1015,7 @@ export class AegisClient {
    * Revoke an API key. DELETE /v1/api-keys/{id}
    */
   async revokeApiKey(id: string): Promise<{ status: string }> {
-    const response = await this.client.delete(`/v1/api-keys/${id}`);
+    const response = await this.client.delete(`/v1/api-keys/${seg(id)}`);
     return response.data;
   }
 
@@ -1025,7 +1050,7 @@ export class AegisClient {
    * Remove a colony member. DELETE /v1/colony/members/{userId}
    */
   async removeMember(userId: string): Promise<{ status: string }> {
-    const response = await this.client.delete(`/v1/colony/members/${userId}`);
+    const response = await this.client.delete(`/v1/colony/members/${seg(userId)}`);
     return response.data;
   }
 
@@ -1167,7 +1192,7 @@ export class AegisClient {
    * Get a swarm. GET /v1/swarms/{swarmId}
    */
   async getSwarm(swarmId: string): Promise<SwarmSummary> {
-    const response = await this.client.get(`/v1/swarms/${swarmId}`);
+    const response = await this.client.get(`/v1/swarms/${seg(swarmId)}`);
     return response.data;
   }
 
@@ -1189,7 +1214,7 @@ export class AegisClient {
    * Get a stimulus. GET /v1/stimuli/{stimulusId}
    */
   async getStimulus(stimulusId: string): Promise<StimulusSummary> {
-    const response = await this.client.get(`/v1/stimuli/${stimulusId}`);
+    const response = await this.client.get(`/v1/stimuli/${seg(stimulusId)}`);
     return response.data;
   }
 
@@ -1208,7 +1233,7 @@ export class AegisClient {
     }
     const body = JSON.stringify(payload);
     const signature = createHmac("sha256", secret).update(body).digest("hex");
-    const response = await this.webhookClient.post(`/v1/webhooks/${source}`, body, {
+    const response = await this.webhookClient.post(`/v1/webhooks/${seg(source)}`, body, {
       headers: {
         "Content-Type": "application/json",
         "X-Aegis-Signature": `sha256=${signature}`,
@@ -1399,7 +1424,7 @@ export class AegisClient {
    */
   async suspendTenant(slug: string): Promise<{ status: string; slug: string }> {
     const response = await this.client.post(
-      `/v1/admin/tenants/${slug}/suspend`,
+      `/v1/admin/tenants/${seg(slug)}/suspend`,
     );
     return response.data;
   }
@@ -1408,7 +1433,7 @@ export class AegisClient {
    * Soft-delete a tenant. DELETE /v1/admin/tenants/{slug}
    */
   async deleteTenant(slug: string): Promise<{ status: string; slug: string }> {
-    const response = await this.client.delete(`/v1/admin/tenants/${slug}`);
+    const response = await this.client.delete(`/v1/admin/tenants/${seg(slug)}`);
     return response.data;
   }
 
@@ -1447,7 +1472,7 @@ export class AegisClient {
     overrideId: string,
   ): Promise<{ status: string; id: string }> {
     const response = await this.client.delete(
-      `/v1/admin/rate-limits/overrides/${overrideId}`,
+      `/v1/admin/rate-limits/overrides/${seg(overrideId)}`,
     );
     return response.data;
   }
